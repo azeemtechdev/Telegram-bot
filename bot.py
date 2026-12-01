@@ -12,7 +12,7 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
 import config
-from handlers import osint, recon, threatintel
+from handlers import osint, recon, threatintel, tls
 from handlers.common import restricted
 
 # --- Logging: to console and to logs/bot.log ---
@@ -31,7 +31,9 @@ HELP_TEXT = (
     "*Passive OSINT* (public data, no scope needed):\n"
     "  /dns <domain> — DNS records\n"
     "  /whois <domain> — registration info\n"
-    "  /headers <url> — HTTP + security-header check\n\n"
+    "  /headers <url> — HTTP + security-header check\n"
+    "  /subs <domain> — subdomain enum (CT logs)\n"
+    "  /tls <host\\[:port]> — TLS cert inspection\n\n"
     "*Threat intel* (public APIs, no scope needed):\n"
     "  /vt <hash|ip|domain> — VirusTotal reputation\n"
     "  /shodan <ip> — Shodan host info\n"
@@ -50,6 +52,22 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
         "👋 Security Ops Bot online. Send /help for commands.",
     )
+
+
+async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Global error handler — logs the traceback and keeps the bot alive.
+
+    Without this, an unhandled exception in any command would propagate and
+    could stop the bot. Here it's logged and the user gets a clean message.
+    """
+    log.exception("Unhandled error while processing update", exc_info=context.error)
+    if isinstance(update, Update) and update.effective_message:
+        try:
+            await update.effective_message.reply_text(
+                "⚠️ Something went wrong handling that command. It's been logged."
+            )
+        except Exception:  # noqa: BLE001 — never let the error handler itself raise
+            pass
 
 
 @restricted
@@ -79,6 +97,8 @@ def main() -> None:
     app.add_handler(CommandHandler("dns", osint.dns_lookup))
     app.add_handler(CommandHandler("whois", osint.whois_lookup))
     app.add_handler(CommandHandler("headers", osint.headers_check))
+    app.add_handler(CommandHandler("subs", osint.subdomains))
+    app.add_handler(CommandHandler("tls", tls.tls_inspect))
 
     # Threat intel
     app.add_handler(CommandHandler("vt", threatintel.virustotal))
@@ -89,6 +109,9 @@ def main() -> None:
     # Active recon (scope-gated)
     app.add_handler(CommandHandler("scope", recon.show_scope))
     app.add_handler(CommandHandler("portscan", recon.portscan))
+
+    # Global error handler — keeps the bot alive through any command error.
+    app.add_error_handler(on_error)
 
     if not config.ALLOWED_USER_IDS:
         log.warning("ALLOWED_USER_IDS is empty — bot runs in discovery mode "

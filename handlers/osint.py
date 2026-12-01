@@ -103,3 +103,46 @@ async def headers_check(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         lines.append(f"  {mark}  {h}")
 
     await msg.edit_text(code_block("\n".join(lines)), parse_mode="Markdown")
+
+
+@restricted
+@require_args(1, "Usage: /subs <domain>\nExample: /subs example.com")
+async def subdomains(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Enumerate subdomains from Certificate Transparency logs (crt.sh)."""
+    domain = context.args[0].strip().lower().lstrip("*.")
+    msg = await update.effective_message.reply_text(f"🔎 Enumerating subdomains of {domain} via CT logs …")
+
+    url = "https://crt.sh/"
+    try:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
+            resp = await client.get(url, params={"q": f"%.{domain}", "output": "json"})
+    except Exception as exc:  # noqa: BLE001
+        await msg.edit_text(code_block(f"crt.sh request failed: {exc}"), parse_mode="Markdown")
+        return
+
+    if resp.status_code != 200:
+        await msg.edit_text(code_block(f"crt.sh returned HTTP {resp.status_code} (it can be slow — retry)."), parse_mode="Markdown")
+        return
+
+    try:
+        entries = resp.json()
+    except Exception:  # noqa: BLE001
+        await msg.edit_text(code_block("crt.sh returned no parseable data (retry shortly)."), parse_mode="Markdown")
+        return
+
+    found: set[str] = set()
+    for entry in entries:
+        name_value = entry.get("name_value", "")
+        for name in name_value.splitlines():
+            name = name.strip().lower().lstrip("*.")
+            if name.endswith(domain) and name:
+                found.add(name)
+
+    if not found:
+        await msg.edit_text(code_block(f"No subdomains found for {domain} in CT logs."), parse_mode="Markdown")
+        return
+
+    subs = sorted(found)
+    header = f"Subdomains of {domain} ({len(subs)} unique, from CT logs)\n{'=' * 40}"
+    body = "\n".join(subs)
+    await msg.edit_text(code_block(f"{header}\n{body}"), parse_mode="Markdown")

@@ -15,6 +15,8 @@ blue-teamers who want a toolkit in their pocket.
 - `/dns <domain>` — A/AAAA/MX/NS/TXT records
 - `/whois <domain>` — registration details
 - `/headers <url>` — HTTP headers + a security-header audit
+- `/subs <domain>` — subdomain enumeration via Certificate Transparency logs
+- `/tls <host[:port]>` — TLS cert inspection (issuer, SANs, expiry, self-signed)
 
 **Threat intel** (public APIs, no scope needed)
 - `/vt <hash|ip|domain>` — VirusTotal reputation (needs `VIRUSTOTAL_API_KEY`)
@@ -24,7 +26,8 @@ blue-teamers who want a toolkit in their pocket.
 
 **Active recon** (requires target in `scope.yaml`)
 - `/scope` — list authorized targets
-- `/portscan <host> [ports]` — TCP connect scan (`22,80,443` or `1-1000`)
+- `/portscan <host> [ports]` — TCP connect scan with banner grabbing
+  (`22,80,443` or `1-1000`); shows the service/banner on each open port
 
 **Utility**
 - `/myid` — your Telegram user ID (for the allowlist)
@@ -72,11 +75,18 @@ Each command is a small async function in a `handlers/` module, registered in
 `@require_args` if it takes input), and add a `CommandHandler` line in `main()`.
 Active commands should call `is_in_scope()` before touching a target.
 
+## Robustness
+
+- **Global error handler** — any unhandled exception in a command is logged;
+  the bot never crashes from a bad command.
+- **Per-user rate limiting** — 20 commands / 60s per user (tunable in
+  `handlers/common.py`).
+- **Telegram ID allowlist** — only listed users can run anything.
+- Every command invocation is logged to `logs/bot.log`.
+
 ## Roadmap
 
 - Breach check (HaveIBeenPwned)
-- TLS/cert chain inspection
-- Subdomain enumeration
 - Background monitoring + alerts (cert expiry, new open ports, DNS changes)
 ```
 

@@ -43,16 +43,53 @@ def _parse_ports(arg: str | None) -> list[int]:
     return sorted(p for p in ports if 0 < p <= 65535)
 
 
-async def _check_port(host: str, port: int, sem: asyncio.Semaphore) -> int | None:
+# Common port -> likely service, used as a hint when no banner is returned.
+PORT_HINTS = {
+    21: "ftp", 22: "ssh", 23: "telnet", 25: "smtp", 53: "dns", 80: "http",
+    110: "pop3", 143: "imap", 443: "https", 445: "smb", 993: "imaps",
+    995: "pop3s", 1433: "mssql", 1521: "oracle", 3306: "mysql",
+    3389: "rdp", 5432: "postgres", 5900: "vnc", 6379: "redis",
+    8080: "http-alt", 8443: "https-alt", 27017: "mongodb",
+}
+BANNER_READ = 160  # bytes
+
+
+def _clean_banner(raw: bytes) -> str:
+    text = raw.decode("latin-1", errors="replace").strip()
+    text = "".join(c if 32 <= ord(c) < 127 else "." for c in text)
+    return text[:80]
+
+
+async def _check_port(host: str, port: int, sem: asyncio.Semaphore) -> tuple[int, str] | None:
+    """Return (port, service/banner) if open, else None."""
     async with sem:
         try:
             fut = asyncio.open_connection(host, port)
             reader, writer = await asyncio.wait_for(fut, timeout=CONNECT_TIMEOUT)
-            writer.close()
-            await writer.wait_closed()
-            return port
         except (OSError, asyncio.TimeoutError):
             return None
+
+        banner = ""
+        try:
+            # HTTP(S) ports won't talk first — nudge them with a request.
+            if port in (80, 8080, 443, 8443):
+                writer.write(b"HEAD / HTTP/1.0\r\n\r\n")
+                await writer.drain()
+            raw = await asyncio.wait_for(reader.read(BANNER_READ), timeout=1.5)
+            if raw:
+                first_line = _clean_banner(raw.split(b"\n", 1)[0])
+                banner = first_line
+        except (OSError, asyncio.TimeoutError):
+            pass
+        finally:
+            writer.close()
+            try:
+                await writer.wait_closed()
+            except (OSError, asyncio.TimeoutError):
+                pass
+
+        service = banner or PORT_HINTS.get(port, "")
+        return port, service
 
 
 @restricted
@@ -102,10 +139,12 @@ async def portscan(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     sem = asyncio.Semaphore(CONCURRENCY)
     results = await asyncio.gather(*[_check_port(host, p, sem) for p in ports])
-    open_ports = sorted(p for p in results if p is not None)
+    open_ports = sorted((r for r in results if r is not None), key=lambda x: x[0])
 
     if open_ports:
-        body = "\n".join(f"  {p:>5}/tcp  open" for p in open_ports)
+        body = "\n".join(
+            f"  {p:>5}/tcp  open   {svc}".rstrip() for p, svc in open_ports
+        )
         out = f"Open ports on {host}:\n{'=' * 40}\n{body}\n\n({len(open_ports)} open / {len(ports)} scanned)"
     else:
         out = f"No open ports found on {host} ({len(ports)} scanned)."

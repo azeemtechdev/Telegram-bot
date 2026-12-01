@@ -4,3 +4,4 @@ PyYAML==6.0.2
 dnspython==2.7.0
 python-whois==0.9.5
 httpx==0.28.1
+cryptography==44.0.0

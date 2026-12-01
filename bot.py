@@ -1,0 +1,91 @@
+"""Security Ops Telegram bot — entry point.
+
+Run with:  python bot.py
+(after copying .env.example -> .env and filling in TELEGRAM_BOT_TOKEN)
+"""
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+from telegram import Update
+from telegram.ext import Application, CommandHandler, ContextTypes
+
+import config
+from handlers import osint, recon
+from handlers.common import restricted
+
+# --- Logging: to console and to logs/bot.log ---
+Path("logs").mkdir(exist_ok=True)
+logging.basicConfig(
+    format="%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
+    level=logging.INFO,
+    handlers=[logging.StreamHandler(), logging.FileHandler("logs/bot.log")],
+)
+# Quiet the very chatty HTTP library.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+log = logging.getLogger("secbot")
+
+HELP_TEXT = (
+    "*Security Ops Bot*\n\n"
+    "*Passive OSINT* (public data, no scope needed):\n"
+    "  /dns <domain> — DNS records\n"
+    "  /whois <domain> — registration info\n"
+    "  /headers <url> — HTTP + security-header check\n\n"
+    "*Active recon* (requires target in scope.yaml):\n"
+    "  /scope — show authorized targets\n"
+    "  /portscan <host> \\[ports] — TCP port scan\n\n"
+    "*Utility:*\n"
+    "  /myid — show your Telegram user ID\n"
+    "  /help — this message"
+)
+
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.effective_message.reply_text(
+        "👋 Security Ops Bot online. Send /help for commands.",
+    )
+
+
+@restricted
+async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.effective_message.reply_text(HELP_TEXT, parse_mode="Markdown")
+
+
+async def myid(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Unrestricted on purpose, so a new user can discover their ID."""
+    user = update.effective_user
+    await update.effective_message.reply_text(
+        f"Your Telegram user ID is: `{user.id if user else 'unknown'}`",
+        parse_mode="Markdown",
+    )
+
+
+def main() -> None:
+    config.validate()
+    app = Application.builder().token(config.TELEGRAM_BOT_TOKEN).build()
+
+    # Utility
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("help", help_cmd))
+    app.add_handler(CommandHandler("myid", myid))
+
+    # OSINT
+    app.add_handler(CommandHandler("dns", osint.dns_lookup))
+    app.add_handler(CommandHandler("whois", osint.whois_lookup))
+    app.add_handler(CommandHandler("headers", osint.headers_check))
+
+    # Active recon (scope-gated)
+    app.add_handler(CommandHandler("scope", recon.show_scope))
+    app.add_handler(CommandHandler("portscan", recon.portscan))
+
+    if not config.ALLOWED_USER_IDS:
+        log.warning("ALLOWED_USER_IDS is empty — bot runs in discovery mode "
+                    "(send /myid to get your ID, then add it to .env).")
+
+    log.info("Bot starting (polling)…")
+    app.run_polling(allowed_updates=Update.ALL_TYPES)
+
+
+if __name__ == "__main__":
+    main()

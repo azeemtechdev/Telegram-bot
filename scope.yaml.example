@@ -1,0 +1,36 @@
+# ===========================================================================
+#  SCOPE / RULES OF ENGAGEMENT
+# ---------------------------------------------------------------------------
+#  Copy this file to `scope.yaml` (it is gitignored) and list the targets
+#  you are AUTHORIZED to actively scan/test — your own assets, lab machines,
+#  CTF boxes, or a client's assets they have authorized you to test.
+#
+#  Passive/OSINT lookups (WHOIS, DNS, threat-intel) do NOT consult this file.
+#  Only ACTIVE commands (port scan, service probing) check it. If a target
+#  isn't listed here, the active command refuses — this is your record that
+#  you had authorization, and it keeps engagements from bleeding into each
+#  other.
+#
+#  Supported entry forms:
+#    - exact hostname:   app.client.com
+#    - wildcard domain:  *.client.com   (matches any subdomain)
+#    - single IP:        203.0.113.10
+#    - CIDR range:       10.0.0.0/24
+# ===========================================================================
+
+engagements:
+
+  - name: "My home lab"
+    authorized_by: "self"
+    added: "2026-12-01"
+    targets:
+      - "10.0.0.0/24"
+      - "192.168.56.0/24"     # CTF / vulnerable VMs
+      - "*.mylab.local"
+
+  # - name: "Acme Corp — Q4 pentest"
+  #   authorized_by: "jane.doe@acme.example (signed SOW 2026-11-20)"
+  #   added: "2026-12-01"
+  #   targets:
+  #     - "*.acme.example"
+  #     - "198.51.100.0/24"

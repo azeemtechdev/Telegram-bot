@@ -50,6 +50,7 @@ engagement from bleeding into another.
 | `/headers <url>` | HTTP response headers + security-header audit | `/headers https://example.com` |
 | `/subs <domain>` | Subdomain enumeration via Certificate Transparency logs | `/subs example.com` |
 | `/tls <host[:port]>` | TLS cert: issuer, SANs, expiry, self-signed, fingerprint | `/tls example.com` |
+| `/audit <host>` | Combined posture report (DNS + TLS + headers) with a letter grade | `/audit example.com` |
 
 ### Threat intelligence (public APIs; key needed where noted)
 
@@ -324,7 +325,6 @@ your token or scope on shared machines.
 
 ## 🗺️ Roadmap ideas
 
-- A combined `/audit <host>` report (headers + TLS + exposure in one message)
 - nmap integration for deep service/version detection
 - Scheduled recurring reports
 - Export scan results to a file

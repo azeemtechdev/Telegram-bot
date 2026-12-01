@@ -12,7 +12,7 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
 import config
-from handlers import breach, monitor, osint, recon, threatintel, tls
+from handlers import audit, breach, monitor, osint, recon, threatintel, tls
 from handlers.common import restricted
 
 # --- Logging: to console and to logs/bot.log ---
@@ -33,7 +33,8 @@ HELP_TEXT = (
     "  /whois <domain> — registration info\n"
     "  /headers <url> — HTTP + security-header check\n"
     "  /subs <domain> — subdomain enum (CT logs)\n"
-    "  /tls <host\\[:port]> — TLS cert inspection\n\n"
+    "  /tls <host\\[:port]> — TLS cert inspection\n"
+    "  /audit <host> — combined posture report (graded)\n\n"
     "*Threat intel* (public APIs, no scope needed):\n"
     "  /vt <hash|ip|domain> — VirusTotal reputation\n"
     "  /shodan <ip> — Shodan host info\n"
@@ -107,6 +108,7 @@ def main() -> None:
     app.add_handler(CommandHandler("headers", osint.headers_check))
     app.add_handler(CommandHandler("subs", osint.subdomains))
     app.add_handler(CommandHandler("tls", tls.tls_inspect))
+    app.add_handler(CommandHandler("audit", audit.audit))
 
     # Threat intel
     app.add_handler(CommandHandler("vt", threatintel.virustotal))

@@ -12,7 +12,7 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
 import config
-from handlers import osint, recon
+from handlers import osint, recon, threatintel
 from handlers.common import restricted
 
 # --- Logging: to console and to logs/bot.log ---
@@ -32,6 +32,11 @@ HELP_TEXT = (
     "  /dns <domain> — DNS records\n"
     "  /whois <domain> — registration info\n"
     "  /headers <url> — HTTP + security-header check\n\n"
+    "*Threat intel* (public APIs, no scope needed):\n"
+    "  /vt <hash|ip|domain> — VirusTotal reputation\n"
+    "  /shodan <ip> — Shodan host info\n"
+    "  /abuseip <ip> — AbuseIPDB reputation\n"
+    "  /cve <CVE-ID> — NVD CVE details\n\n"
     "*Active recon* (requires target in scope.yaml):\n"
     "  /scope — show authorized targets\n"
     "  /portscan <host> \\[ports] — TCP port scan\n\n"
@@ -74,6 +79,12 @@ def main() -> None:
     app.add_handler(CommandHandler("dns", osint.dns_lookup))
     app.add_handler(CommandHandler("whois", osint.whois_lookup))
     app.add_handler(CommandHandler("headers", osint.headers_check))
+
+    # Threat intel
+    app.add_handler(CommandHandler("vt", threatintel.virustotal))
+    app.add_handler(CommandHandler("shodan", threatintel.shodan))
+    app.add_handler(CommandHandler("abuseip", threatintel.abuseip))
+    app.add_handler(CommandHandler("cve", threatintel.cve))
 
     # Active recon (scope-gated)
     app.add_handler(CommandHandler("scope", recon.show_scope))

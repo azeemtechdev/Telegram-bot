@@ -16,6 +16,12 @@ blue-teamers who want a toolkit in their pocket.
 - `/whois <domain>` — registration details
 - `/headers <url>` — HTTP headers + a security-header audit
 
+**Threat intel** (public APIs, no scope needed)
+- `/vt <hash|ip|domain>` — VirusTotal reputation (needs `VIRUSTOTAL_API_KEY`)
+- `/shodan <ip>` — Shodan host info (needs `SHODAN_API_KEY`)
+- `/abuseip <ip>` — AbuseIPDB reputation (needs `ABUSEIPDB_API_KEY`)
+- `/cve <CVE-ID>` — NVD CVE details (no key required)
+
 **Active recon** (requires target in `scope.yaml`)
 - `/scope` — list authorized targets
 - `/portscan <host> [ports]` — TCP connect scan (`22,80,443` or `1-1000`)
@@ -68,7 +74,6 @@ Active commands should call `is_in_scope()` before touching a target.
 
 ## Roadmap
 
-- Threat-intel lookups (VirusTotal / Shodan / AbuseIPDB / NVD CVE)
 - Breach check (HaveIBeenPwned)
 - TLS/cert chain inspection
 - Subdomain enumeration

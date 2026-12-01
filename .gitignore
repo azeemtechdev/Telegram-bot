@@ -1,6 +1,7 @@
-# Secrets — NEVER commit these
+# Secrets / state — NEVER commit these
 .env
 scope.yaml
+watches.json
 
 # Python
 __pycache__/

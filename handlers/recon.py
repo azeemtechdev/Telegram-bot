@@ -92,6 +92,18 @@ async def _check_port(host: str, port: int, sem: asyncio.Semaphore) -> tuple[int
         return port, service
 
 
+async def scan_open_ports(host: str, ports: list[int] | None = None) -> list[int]:
+    """Reusable scan: return the sorted list of open ports (numbers only).
+
+    Used by both /portscan and the background monitor. Does NOT check scope —
+    callers are responsible for the scope gate.
+    """
+    ports = ports or COMMON_PORTS
+    sem = asyncio.Semaphore(CONCURRENCY)
+    results = await asyncio.gather(*[_check_port(host, p, sem) for p in ports])
+    return sorted(r[0] for r in results if r is not None)
+
+
 @restricted
 async def show_scope(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     scope = load_scope()

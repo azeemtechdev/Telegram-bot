@@ -12,7 +12,7 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
 import config
-from handlers import osint, recon, threatintel, tls
+from handlers import breach, monitor, osint, recon, threatintel, tls
 from handlers.common import restricted
 
 # --- Logging: to console and to logs/bot.log ---
@@ -39,9 +39,17 @@ HELP_TEXT = (
     "  /shodan <ip> — Shodan host info\n"
     "  /abuseip <ip> — AbuseIPDB reputation\n"
     "  /cve <CVE-ID> — NVD CVE details\n\n"
+    "*Breach checks:*\n"
+    "  /pwnedpw <password> — is this password breached? (free, k-anonymity)\n"
+    "  /pwned <email> — breached accounts (needs HIBP key)\n\n"
     "*Active recon* (requires target in scope.yaml):\n"
     "  /scope — show authorized targets\n"
-    "  /portscan <host> \\[ports] — TCP port scan\n\n"
+    "  /portscan <host> \\[ports] — TCP port scan + banners\n\n"
+    "*Monitoring* (bot alerts you):\n"
+    "  /watch cert <host> — alert on cert expiry\n"
+    "  /watch ports <host> — alert on port changes (scope-gated)\n"
+    "  /watches — list your watches\n"
+    "  /unwatch <id> — remove a watch\n\n"
     "*Utility:*\n"
     "  /myid — show your Telegram user ID\n"
     "  /help — this message"
@@ -106,9 +114,27 @@ def main() -> None:
     app.add_handler(CommandHandler("abuseip", threatintel.abuseip))
     app.add_handler(CommandHandler("cve", threatintel.cve))
 
+    # Breach checks
+    app.add_handler(CommandHandler("pwnedpw", breach.pwned_password))
+    app.add_handler(CommandHandler("pwned", breach.pwned_email))
+
     # Active recon (scope-gated)
     app.add_handler(CommandHandler("scope", recon.show_scope))
     app.add_handler(CommandHandler("portscan", recon.portscan))
+
+    # Monitoring
+    app.add_handler(CommandHandler("watch", monitor.watch))
+    app.add_handler(CommandHandler("watches", monitor.watches))
+    app.add_handler(CommandHandler("unwatch", monitor.unwatch))
+
+    # Background monitoring job (requires the job-queue extra).
+    if app.job_queue is not None:
+        interval = max(1, config.MONITOR_INTERVAL_MIN) * 60
+        app.job_queue.run_repeating(monitor.check_watches, interval=interval, first=30)
+        log.info("Monitoring job scheduled every %s min.", config.MONITOR_INTERVAL_MIN)
+    else:
+        log.warning("Job queue unavailable — /watch alerts won't fire. "
+                    "Install with: pip install 'python-telegram-bot[job-queue]'")
 
     # Global error handler — keeps the bot alive through any command error.
     app.add_error_handler(on_error)

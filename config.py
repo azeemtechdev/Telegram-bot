@@ -31,6 +31,10 @@ ALLOWED_USER_IDS: set[int] = _parse_ids(os.getenv("ALLOWED_USER_IDS"))
 VIRUSTOTAL_API_KEY: str | None = os.getenv("VIRUSTOTAL_API_KEY")
 SHODAN_API_KEY: str | None = os.getenv("SHODAN_API_KEY")
 ABUSEIPDB_API_KEY: str | None = os.getenv("ABUSEIPDB_API_KEY")
+HIBP_API_KEY: str | None = os.getenv("HIBP_API_KEY")
+
+# --- Monitoring: how often (minutes) background watches run ---
+MONITOR_INTERVAL_MIN: int = int(os.getenv("MONITOR_INTERVAL_MIN", "60"))
 
 
 def validate() -> None:

@@ -38,9 +38,9 @@ def _subject_name(name: x509.Name) -> str:
     return ", ".join(parts) or name.rfc4514_string()
 
 
-def _inspect(host: str, port: int) -> str:
-    # Handshake WITHOUT verification so we can read broken/expired/self-signed
-    # certs — the whole point of an inspector.
+def _fetch_cert(host: str, port: int) -> tuple[x509.Certificate, str | None, tuple | None]:
+    """Handshake WITHOUT verification so we can read broken/expired/self-signed
+    certs — the whole point of an inspector. Returns (cert, protocol, cipher)."""
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
@@ -50,8 +50,19 @@ def _inspect(host: str, port: int) -> str:
             der = ssock.getpeercert(binary_form=True)
             proto = ssock.version()
             cipher = ssock.cipher()
+    return x509.load_der_x509_certificate(der), proto, cipher
 
-    cert = x509.load_der_x509_certificate(der)
+
+def get_cert_expiry(host: str, port: int = 443) -> tuple[int, str]:
+    """Lightweight helper for the monitor: (days_left, 'YYYY-MM-DD')."""
+    cert, _, _ = _fetch_cert(host, port)
+    not_after = cert.not_valid_after_utc
+    days = (not_after - dt.datetime.now(dt.timezone.utc)).days
+    return days, f"{not_after:%Y-%m-%d}"
+
+
+def _inspect(host: str, port: int) -> str:
+    cert, proto, cipher = _fetch_cert(host, port)
     now = dt.datetime.now(dt.timezone.utc)
     not_after = cert.not_valid_after_utc
     not_before = cert.not_valid_before_utc
